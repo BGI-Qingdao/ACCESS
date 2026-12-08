@@ -32,19 +32,28 @@ HEADER_PATTERN = re.compile(r'#BEGIN_POSE_ENERGIES_TABLE')
 TAIL_PATTERN = re.compile(r'#END_POSE_ENERGIES_TABLE')
 GLOBAL_VALUE_PATTERN = re.compile(r'^\w+\s+([-+]?\d+\.?\d*)$')
 
-def search_pdb_files(directory, include_file=None, to_file=None):
+def split_input_paths(value):
+    """Accept one path or comma-separated paths, preserving input priority."""
+    paths = [item.strip() for item in str(value).split(',') if item.strip()]
+    if not paths:
+        raise ValueError('At least one input path is required')
+    return list(dict.fromkeys(paths))
+
+
+def search_pdb_files(directory, include_file=None, to_file=None, include_names=None):
     """Collect PDB files with optional CSV-based filtering"""
     
     input_ = []
     processed_pdb = set()
     
     # Load inclusion list if provided
-    include_names = set()
-    if include_file:
+    if include_names is not None:
+        include_names = set(include_names)
+    elif include_file:
         include_names = set(pd.read_csv(include_file)['protein_name'])
     
     # Scan directory for PDB files
-    for file in os.listdir(directory):
+    for file in sorted(os.listdir(directory)):
         if not (file.endswith('.pdb.gz') or file.endswith('.pdb')):
             continue
             
@@ -56,7 +65,7 @@ def search_pdb_files(directory, include_file=None, to_file=None):
             continue
             
         # Apply inclusion filter
-        if not include_file or pdb in include_names:
+        if include_names is None or pdb in include_names:
             protein_path = os.path.join(directory, file)
             output_path = f"{to_file}/{pdb}.pt"
             input_.append((pdb, protein_path, output_path))
@@ -230,7 +239,9 @@ class CustomProteinGraphDataset(ProteinGraphDataset):
             coords[~mask] = np.inf
             
             X_ca = coords[:, 1]
-            edge_index = torch_cluster.knn_graph(X_ca, k=self.top_k)
+            if len(X_ca) < 2:
+                raise ValueError('At least two residues are required')
+            edge_index = torch_cluster.knn_graph(X_ca, k=min(self.top_k, len(X_ca) - 1))
 
             # edge_index = torch_cluster.radius_graph(
             #     X_ca, 
@@ -716,11 +727,23 @@ def undersampling_multilabel(data: pd.DataFrame, valid_ratio=0.2, seed=0):
 def process_dataset(args):
     # Create output directories
     Path(args.processed_dir).mkdir(parents=True, exist_ok=True)
-    os.system(f"mkdir -p {args.processed_dir}")
+    Path(args.embedding_dir).mkdir(parents=True, exist_ok=True)
 
     # Process labels
-    label_path = Path(args.include_dir) / args.label_file
-    processed_data = pd.read_csv(label_path).drop_duplicates('protein_name')
+    label_paths = (split_input_paths(args.label_path) if args.label_path
+                   else [str(Path(args.include_dir) / args.label_file)])
+    pdb_dirs = split_input_paths(args.pdb_dir)
+    for directory in pdb_dirs:
+        if not Path(directory).is_dir():
+            raise NotADirectoryError(directory)
+    frames = []
+    for label_path in label_paths:
+        frame = pd.read_csv(label_path)
+        if not {'protein_name', 'labels'}.issubset(frame.columns):
+            raise ValueError(f'{label_path}: required columns are protein_name and labels')
+        frames.append(frame)
+    # Preserve v2.0's first-row policy; input order determines duplicate priority.
+    processed_data = pd.concat(frames, ignore_index=True).drop_duplicates('protein_name')
     
     # ================== Data Splitting ==================
     split_config = {'train': None, 'valid': None, 'test': None}
@@ -750,11 +773,17 @@ def process_dataset(args):
         ).reset_index(drop=True).drop_duplicates('protein_name').set_index('protein_name', inplace=False)
         shared_dict = manager.dict(combined_data.to_dict('index'))
         # Process PDB files
-        pdb_input = search_pdb_files(
-            args.pdb_dir,
-            include_file=label_path,
-            to_file=Path(args.embedding_dir)
-        )
+        pdb_input = []
+        seen_proteins = set()
+        include_names = set(processed_data['protein_name'])
+        for directory in pdb_dirs:
+            candidates = search_pdb_files(
+                directory, to_file=Path(args.embedding_dir), include_names=include_names
+            )
+            for item in candidates:
+                if item[0] not in seen_proteins:
+                    pdb_input.append(item)
+                    seen_proteins.add(item[0])
         # Batch processing with progress tracking
         partial_batch_run = partial(batch_run, shared_dict=shared_dict)
         with Pool(args.num_workers) as pool:
@@ -781,7 +810,9 @@ if __name__ == '__main__':
     
     # Input/output parameters
     parser.add_argument('--pdb_dir', type=str, default='./rosetta/pdb_rosetta',
-                        help='Directory containing PDB files')
+                        help='One PDB directory or comma-separated directories; first match wins')
+    parser.add_argument('--label_path', type=str, default=None,
+                        help='One CSV path or comma-separated CSV paths; overrides include_dir/label_file; first protein row wins')
     parser.add_argument('--include_dir', type=str, default='./PDB_file',
                         help='Directory containing filter/label files')
     parser.add_argument('--embedding_dir', type=str, default='./access/gvp_protein_embedding',

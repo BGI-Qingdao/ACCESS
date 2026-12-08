@@ -158,7 +158,8 @@ class GCNEmbedding(nn.Module):
         self.conv2 = GCNConv(embedding_dim, embedding_dim)
         # Label-specific transformation parameters
         self.W1 = nn.Parameter(torch.Tensor(num_labels, embedding_dim, embedding_dim))
-        self.b1 = nn.Parameter(torch.Tensor(num_labels, embedding_dim))
+        # 学长原代码保留：self.b1 = nn.Parameter(torch.Tensor(num_labels, embedding_dim))
+        # 优化：删除第一层标签专属偏置，避免第一层额外平移；后续新版本统一使用该口径。
         self.W2 = nn.Parameter(torch.Tensor(num_labels, embedding_dim, embedding_dim))
         self.b2 = nn.Parameter(torch.Tensor(num_labels, embedding_dim))
         
@@ -168,7 +169,7 @@ class GCNEmbedding(nn.Module):
         """Initialize model parameters."""
         xavier_uniform_(self.W1.view(-1, self.embed_dim))
         xavier_uniform_(self.W2.view(-1, self.embed_dim))
-        nn.init.zeros_(self.b1)
+        # 学长原代码保留：nn.init.zeros_(self.b1)
         nn.init.zeros_(self.b2)
         
     def forward(self,x, edge_index, edge_weight):
@@ -192,10 +193,16 @@ class GCNEmbedding(nn.Module):
         x_expanded = x.unsqueeze(1)
         
         # First label-specific transformation
-        transformed = torch.einsum('nid,ndj->nij', x_expanded, self.W1).squeeze(1)+ self.b1
+        # 学长原代码保留：
+        # transformed = torch.einsum('nid,ndj->nij', x_expanded, self.W1).squeeze(1) + self.b1
+        # 优化：每个标签独立矩阵乘法改用bmm，并按学长要求去掉第一层b1。
+        transformed = torch.bmm(x_expanded, self.W1).squeeze(1)
         transformed = self.layernorm(transformed)
         # Second label-specific transformation
-        transformed = torch.einsum('nid,ndj->nij', transformed.unsqueeze(1), self.W2).squeeze(1) + self.b2
+        # 学长原代码保留：
+        # transformed = torch.einsum('nid,ndj->nij', transformed.unsqueeze(1), self.W2).squeeze(1) + self.b2
+        # 优化：保持第二层b2不变，仅将等价的einsum替换为bmm。
+        transformed = torch.bmm(transformed.unsqueeze(1), self.W2).squeeze(1) + self.b2
         
         return transformed   
             

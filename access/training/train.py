@@ -318,7 +318,11 @@ def get_eval_metrics(pred_label, pred_probs, true_label, all_label):
     prec = precision_score(true_m, pred_m, average='weighted', zero_division=0)
     rec = recall_score(true_m, pred_m, average='weighted')
     f1 = f1_score(true_m, pred_m, average='weighted')
-    roc = roc_auc_score(true_m, pred_m_auc, average='weighted')
+    try:
+        roc = roc_auc_score(true_m, pred_m_auc, average='weighted')
+    except ValueError:
+        # Small validation sets can have columns with only one class.
+        roc = float('nan')
     acc = accuracy_score(true_m, pred_m)
     return prec, rec, f1, roc, acc
 

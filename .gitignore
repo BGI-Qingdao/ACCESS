@@ -1,1 +1,23 @@
-/docs/build/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.orig
+
+# Local checkpoints, inputs and generated artifacts.
+*.whl
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.lmdb
+*.sqlite
+*.log
+*.pdb
+*.pdb.gz
+/.env
+/weights/
+/pdb/
+/processed/
+/results/
+/figures/

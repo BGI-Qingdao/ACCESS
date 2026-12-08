@@ -1,6 +1,6 @@
 # PDB 推理
 
-使用 `bash inference/run_pdb_inference.sh` 或 `python inference/predict_pdb.py`。从仓库根目录执行，准备包含 Rosetta 残基能量表和全局特征的 PDB。程序递归读取 `.pdb` 和 `.pdb.gz`，去掉扩展名后蛋白名称必须唯一。输入目录和输出目录应位于不同的目录树。
+使用 `bash inference/run_pdb_inference.sh` 或 `python inference/predict_pdb.py`。从仓库根目录执行，输入普通 PDB 即可。程序在结构处理阶段计算 Rosetta 特征，也兼容已有 Rosetta 注释的 PDB。程序递归读取 `.pdb` 和 `.pdb.gz`，去掉扩展名后蛋白名称必须唯一。输入目录和输出目录应位于不同的目录树。
 
 ```bash
 bash inference/run_pdb_inference.sh \
@@ -11,7 +11,7 @@ bash inference/run_pdb_inference.sh \
   --num_gpus 1
 ```
 
-`--model` 使用自包含的 ACCESS v2.2 checkpoint。也可以通过 `ACCESS_CHECKPOINT` 设置权重路径，通过 `ESMC6B_MODEL_DIR` 设置 ESMC-6B 目录。默认位置分别为 `weights/best_model.pt` 与 `weights/ESMC-6B`。
+`--model` 使用 ACCESS 发布权重或训练生成的 checkpoint。也可以通过 `ACCESS_CHECKPOINT` 设置权重路径，通过 `ESMC6B_MODEL_DIR` 设置 ESMC-6B 目录。默认位置分别为 `weights/best_model.pt` 与 `weights/ESMC-6B`。
 
 ## 批次与恢复
 

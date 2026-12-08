@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Predict EC numbers from a directory of Rosetta-annotated PDB files.
+"""Predict EC numbers end to end from a directory of protein PDB files.
 
 Supply --pdb_dir and --output_dir. All model, GPU, dtype, batching and recovery
 options are inherited from the existing bulk inference engine.

@@ -1,4 +1,4 @@
-"""Build ACCESS feature caches from Rosetta-annotated protein structures."""
+"""Build ACCESS feature caches from protein structures."""
 import argparse
 import csv
 import gzip
@@ -15,8 +15,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 PAIR_TERMS = ['fa_atr', 'fa_rep', 'fa_sol', 'lk_ball_wtd', 'fa_elec',
               'hbond_sr_bb', 'hbond_lr_bb', 'hbond_bb_sc', 'hbond_sc', 'dslf_fa13']
+ROSETTA_PROTOCOL = ROOT / 'rosetta' / 'features.xml'
+# Column order of the weighted ref2015 table and global scores used in training.
+RESIDUE_ENERGY_TERMS = (
+    'fa_atr', 'fa_rep', 'fa_sol', 'fa_intra_rep', 'fa_intra_sol_xover4',
+    'lk_ball_wtd', 'fa_elec', 'pro_close', 'hbond_sr_bb', 'hbond_lr_bb',
+    'hbond_bb_sc', 'hbond_sc', 'dslf_fa13', 'omega', 'fa_dun', 'p_aa_pp',
+    'yhh_planarity', 'ref', 'rama_prepro',
+)
+GLOBAL_FILTERS = (
+    'cavity_volume', 'contacts', 'degree', 'exposed_hydrophobics',
+    'exposed_polars', 'exposed_total', 'net_charge', 'nres', 'packstat', 'unsat_hbond2',
+)
 _legacy = None
 _scorefxn = None
+_feature_protocol = None
 os.environ['TOKENIZERS_PARALLELISM'] = 'false'
 
 
@@ -138,8 +151,42 @@ def split_inputs(items, mode, seed):
     return groups
 
 
+def calculate_rosetta_features(pose, indices):
+    """Calculate the training-time residue and global features for a plain PDB."""
+    import numpy as np
+    from pyrosetta.bindings.energies import nonzero_weights, residue_total_energies_array, total_energies_array
+    from pyrosetta.rosetta.numeric.random import rg
+    from pyrosetta.rosetta.protocols.rosetta_scripts import XmlObjects
+
+    global _feature_protocol
+    if _feature_protocol is None:
+        protocol = XmlObjects.create_from_file(str(ROSETTA_PROTOCOL))
+        _feature_protocol = (
+            protocol.get_score_function('ref_pure'),
+            tuple(protocol.get_filter(name) for name in GLOBAL_FILTERS),
+        )
+    score, filters = _feature_protocol
+    score(pose)
+    energies = pose.energies()
+    weights = nonzero_weights(energies)[0]
+    residue_scores = residue_total_energies_array(energies)[np.asarray(indices) - 1]
+    pose_scores = total_energies_array(energies)[0]
+    residue_features = np.column_stack([
+        *(residue_scores[term] * weights[term] for term in RESIDUE_ENERGY_TERMS),
+        residue_scores['total_score'],
+    ]).astype(np.float32)
+    pose_features = [float(pose_scores[term] * weights[term]) for term in RESIDUE_ENERGY_TERMS]
+    pose_features.append(float(pose_scores['total_score']))
+
+    # CavityVolume and PackStat sample the structure. Seed each input so the
+    # features are stable across worker counts and resumed batches.
+    rg().set_seed(1111111)
+    global_features = [float(metric.report_sm(pose)) for metric in filters]
+    return residue_features, global_features + pose_features
+
+
 def prepare_structure(task):
-    """CPU worker: preserve node/global energies and compute unweighted Pair10."""
+    """Build the same graph and Pair10 features from plain or annotated PDBs."""
     import numpy as np
     import torch
     import pyrosetta
@@ -157,31 +204,39 @@ def prepare_structure(task):
     opener = gzip.open if filename.endswith('.gz') else open
     with opener(filename, 'rt') as stream:
         content = stream.read()
-    if '#BEGIN_POSE_ENERGIES_TABLE' not in content:
-        raise ValueError(f'{name}: PDB lacks the Rosetta energy table required by v1.1/v2.0; '
-                         'use the same Rosetta-annotated PDB inputs as your previous workflow')
+    annotated = '#BEGIN_POSE_ENERGIES_TABLE' in content
     structure = PDBParser(QUIET=True).get_structure(name, io.StringIO(content))
     residues = legacy.get_clean_res_list(structure.get_residues(), ensure_ca_exist=True)
     if not residues or any(not all(atom in r for atom in ('N', 'CA', 'C', 'O')) for r in residues):
         raise ValueError(f'{name}: missing backbone atoms; cannot align graph and pair energies')
-    energy, global_features = legacy.parse_energy_data(content.splitlines())
+    pose = pyrosetta.Pose()
+    import_pose = pyrosetta.rosetta.core.import_pose
+    if annotated:
+        import_pose.pose_from_pdbstring(pose, content)
+    else:
+        options = import_pose.ImportPoseOptions()
+        options.set_ignore_unrecognized_res(True)
+        import_pose.pose_from_pdbstring(pose, content, options, filename)
+    indices = []
+    for residue in residues:
+        index = pose.pdb_info().pdb2pose(residue.parent.id, residue.id[1], residue.id[2])
+        if not index or pose.residue(index).name1() != legacy.three_to_one.get(residue.resname):
+            raise ValueError(f'{name}: PDB residue mapping to PyRosetta failed')
+        indices.append(index)
+    if len(indices) != len(set(indices)):
+        raise ValueError(f'{name}: duplicated PDB residue IDs/models cannot be aligned to Pair10')
+
+    if annotated:
+        energy, global_features = legacy.parse_energy_data(content.splitlines())
+    else:
+        energy, global_features = calculate_rosetta_features(pose, indices)
     if np.asarray(energy).shape != (len(residues), 20) or len(global_features) != 30:
         raise ValueError(f'{name}: expected [L,20] residue and 30 global energy features; '
                          f'got {np.asarray(energy).shape}, {len(global_features)}')
     if not np.isfinite(energy).all() or not np.isfinite(global_features).all():
         raise ValueError(f'{name}: non-finite input energy features')
     graph = legacy.get_protein_feature(residues, global_features, energy, label)
-    pose = pyrosetta.Pose()
-    pyrosetta.rosetta.core.import_pose.pose_from_pdbstring(pose, content)
     _scorefxn(pose)
-    indices = []
-    for residue in residues:
-        index = pose.pdb_info().pdb2pose(residue.parent.id, residue.id[1], residue.id[2])
-        if not index or pose.residue(index).name1() != legacy.three_to_one[residue.resname]:
-            raise ValueError(f'{name}: PDB residue mapping to PyRosetta failed')
-        indices.append(index)
-    if len(indices) != len(set(indices)):
-        raise ValueError(f'{name}: duplicated PDB residue IDs/models cannot be aligned to Pair10')
     terms = [getattr(pyrosetta.rosetta.core.scoring, term) for term in PAIR_TERMS]
     edge_index = graph[6]
     pairs = {}

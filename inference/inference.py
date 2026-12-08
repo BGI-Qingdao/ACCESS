@@ -1,4 +1,4 @@
-"""Predict independent proteins with a self-contained v2.2 checkpoint."""
+"""Predict EC numbers from cached ACCESS features."""
 import argparse
 import csv
 import json
@@ -36,7 +36,7 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     checkpoint = torch.load(args.model, map_location='cpu', weights_only=False)
     if checkpoint.get('format_version') != 'ACCESS-v2.2' or 'ec_csv' not in checkpoint:
-        raise ValueError('Use a checkpoint trained with v2.2 training/train_amp.py; old checkpoints lack label state/metadata')
+        raise ValueError('Use the downloadable ACCESS checkpoint or a checkpoint produced by training/train_amp.py')
     ec_file = destination / 'checkpoint_labels.csv'
     ec_file.write_text(checkpoint['ec_csv'], encoding='utf-8')
     config = argparse.Namespace(**checkpoint['args'])

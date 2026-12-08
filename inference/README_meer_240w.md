@@ -2,11 +2,11 @@
 
 数百万条 PDB 与其他规模使用同一个[推理入口](README_pdb_inference.md)。引擎在 SQLite 中冻结输入清单，按批做结构特征、ESMC 编码和 ACCESS 预测。批次完成后自动清理相应的临时特征。
 
-集群示例假设调度器已分配 8 张 GPU，输入目录中的 PDB 已有 Rosetta 注释。
+集群示例假设调度器已分配 8 张 GPU。推理过程中会为普通 PDB 计算 Rosetta 特征。
 
 ```bash
 bash inference/run_pdb_inference.sh \
-  --pdb_dir /path/to/annotated_pdbs \
+  --pdb_dir /path/to/pdbs \
   --output_dir results/bulk \
   --model weights/best_model.pt \
   --esmc_model_dir weights/ESMC-6B \

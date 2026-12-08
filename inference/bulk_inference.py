@@ -396,7 +396,7 @@ def stage_predict(args):
     errors = [row for row in read_json(root/'errors.json') if row[0] in input_names]
     checkpoint = torch.load(args.model, map_location='cpu', weights_only=False)
     if checkpoint.get('format_version') != 'ACCESS-v2.2' or 'ec_csv' not in checkpoint:
-        raise ValueError('Expected a self-contained ACCESS-v2.2 checkpoint')
+        raise ValueError('Use the downloadable ACCESS checkpoint or a checkpoint produced by training/train_amp.py')
     counts = label_counts()
     estimator = LabelConfidenceEstimator(counts, temperture=args.temperature)
     atomic_json(destination / 'scoring_metadata.json', {'temperature': args.temperature,
@@ -696,7 +696,8 @@ def run(args):
                   'ec_counts_file': fingerprint(EC_COUNTS_FILE),
                   'code': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in [Path(__file__), ROOT/'inference/scoring.py', ROOT/'inference/result_format.py', ROOT/'data/data_prepare.py',
-                                     ROOT/'scripts/model_esmc.py', ROOT/'access/data/data_prepare.py']}}
+                                     ROOT/'scripts/model_esmc.py', ROOT/'access/data/data_prepare.py',
+                                     ROOT/'rosetta/features.xml']}}
         if (output/'run_config.json').exists() and read_json(output/'run_config.json') != config:
             raise ValueError('Run configuration/code changed; choose a new --output_dir (or restore original configuration)')
         atomic_json(output/'run_config.json', config)
@@ -767,9 +768,9 @@ def run(args):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--pdb_dir', default='pdb', help='Directory of Rosetta-annotated inputs')
+    p.add_argument('--pdb_dir', default='pdb', help='Directory of protein PDB or PDB.GZ files')
     p.add_argument('--model', default=os.environ.get('ACCESS_CHECKPOINT', 'weights/best_model.pt'),
-                   help='Path to a self-contained ACCESS v2.2 checkpoint')
+                   help='Path to the ACCESS checkpoint')
     p.add_argument('--output_dir', default='results', help='Directory for prediction results')
     p.add_argument('--esmc_model_dir', default=os.environ.get('ESMC6B_MODEL_DIR', 'weights/ESMC-6B'),
                    help='ESMC-6B model directory (defaults to ESMC6B_MODEL_DIR or weights/ESMC-6B)')

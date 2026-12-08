@@ -1,5 +1,6 @@
 """Exercise the real cache writer/reader with only costly feature extraction stubbed."""
 import csv
+import gzip
 import importlib.util
 import json
 import sys
@@ -43,6 +44,32 @@ def fake_structure(task):
 
 
 class PreparationContract(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec('pyrosetta'), 'requires PyRosetta')
+    def test_prepares_plain_gzipped_pdb(self):
+        import pyrosetta
+
+        pyrosetta.init('-mute all')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pdb = root / 'raw.pdb'
+            sequence = 'ACDEFGHIKLMNPQRSTVWY'
+            pyrosetta.pose_from_sequence(sequence).dump_pdb(str(pdb))
+            content = pdb.read_bytes()
+            self.assertNotIn(b'#BEGIN_POSE_ENERGIES_TABLE', content)
+            compressed = root / 'raw.pdb.gz'
+            with gzip.open(compressed, 'wb') as stream:
+                stream.write(content)
+            output = root / 'features.pt'
+
+            prepare.prepare_structure(('raw', str(compressed), '', str(output)))
+
+            record = torch.load(output, map_location='cpu', weights_only=False)
+            graph = record['graph']
+            self.assertEqual(graph[4].shape, (len(sequence), 38))
+            self.assertEqual(len(graph[2]), 30)
+            self.assertTrue(torch.isfinite(torch.as_tensor(graph[2])).all())
+            self.assertEqual(record['pair_energy'].shape, (graph[6].shape[1], 10))
+
     def test_training_and_unlabeled_prediction_layouts(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary)

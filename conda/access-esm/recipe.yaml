@@ -7,7 +7,7 @@ source:
   sha256: 94aa1cfc9876124ade08d951da7252f03b8a26fd7ac87d05e52d36c2e94865ec
 
 build:
-  number: 0
+  number: 1
   noarch: python
   script: python -m pip install --no-deps esm-3.2.1.post1-py3-none-any.whl
 
@@ -29,6 +29,7 @@ requirements:
     - pandas
     - cloudpathlib
     - tenacity
+    - httpx >=0.27,<1
     - python-zstd
 
 tests:

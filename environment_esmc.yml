@@ -14,7 +14,8 @@ dependencies:
   - tqdm
   - natsort
   - biopython
-  - lmdb
+  - python-lmdb
+  - httpx>=0.27,<1
   - pytorch=2.5.1
   - pytorch-cuda=11.8
   - torchvision=0.20.1

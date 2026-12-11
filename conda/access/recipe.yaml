@@ -3,7 +3,7 @@ package:
   version: 2.3.0
 
 build:
-  number: 0
+  number: 1
   skip: not (linux and x86_64)
 
 requirements:
@@ -20,7 +20,7 @@ requirements:
     - tqdm
     - natsort
     - biopython
-    - lmdb
+    - python-lmdb
     - pyrosetta ==2026.34+release.de92a3c0de
     - access-gvp ==0.1.1
     - access-esm ==3.2.1.post1
@@ -30,6 +30,10 @@ requirements:
     - access-ec <0a0
 
 tests:
+  - python:
+      imports:
+        - lmdb
+        - esm.models.esmc
   - script:
       - access-predict --help
       - access-prepare --help

@@ -4,7 +4,9 @@ ACCESS predicts Enzyme Commission (EC) numbers from protein structures and ranks
 
 ## Installation
 
-Use Linux with an NVIDIA GPU. Run these commands from the repository root.
+Install the `bgi-qd/access` Conda package to set up the dependencies and command-line tools in one command. See the [Conda package guide](conda/README.md).
+
+To run ACCESS from a source checkout, use Linux with an NVIDIA GPU and run these commands from the repository root.
 
 ```bash
 conda env create -f environment_esmc.yml
@@ -26,6 +28,14 @@ python -c 'from huggingface_hub import snapshot_download; snapshot_download("bio
 
 Place your `.pdb` or `.pdb.gz` files in `pdb/`. Use one protein structure per file with standard amino acids and complete backbone coordinates. ACCESS calculates Rosetta features and sequence embeddings and then runs prediction.
 
+For the Conda package:
+
+```bash
+conda run -n access access-predict --pdb_dir pdb --output_dir results/prediction
+```
+
+From a source checkout:
+
 ```bash
 bash inference/run_pdb_inference.sh --pdb_dir pdb --output_dir results/prediction
 ```
@@ -35,6 +45,15 @@ bash inference/run_pdb_inference.sh --pdb_dir pdb --output_dir results/predictio
 ## Training
 
 Place the training PDB files in `pdb/train/` and provide a `labels.csv` with columns `protein_name,labels`. Use the PDB basename for `protein_name`, semicolons between EC labels, and `0.-.-.-` for non-enzymes.
+
+For the Conda package:
+
+```bash
+conda run -n access access-prepare --pdb_dir pdb/train --label_path labels.csv --processed_dir processed/train
+conda run -n access access-train --root_dir processed/train --resultFolder results/training
+```
+
+From a source checkout:
 
 ```bash
 python data/data_prepare.py \

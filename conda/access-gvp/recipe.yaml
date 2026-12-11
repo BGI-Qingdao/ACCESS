@@ -1,0 +1,40 @@
+package:
+  name: access-gvp
+  version: 0.1.1
+
+source:
+  url: https://codeload.github.com/drorlab/gvp-pytorch/tar.gz/316eea7cd6446dd928e5975634152ec3b28e65f5
+  sha256: cd326c1317838ef85e876447f648031c9d70b8a2cf03e6eeadd6873ebd90bf52
+  file_name: gvp-pytorch-316eea7.tar.gz
+
+build:
+  number: 0
+  noarch: python
+  script:
+    - tar -xzf gvp-pytorch-316eea7.tar.gz --strip-components=1
+    - python -m pip install . --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python 3.10.*
+    - pip
+    - setuptools
+    - wheel
+  run:
+    - python 3.10.*
+    - access-torch-ops ==2.5.1
+    - numpy
+    - tqdm
+
+tests:
+  - python:
+      imports:
+        - gvp
+        - gvp.data
+
+about:
+  homepage: https://github.com/drorlab/gvp-pytorch
+  repository: https://github.com/drorlab/gvp-pytorch
+  license: MIT
+  license_file: LICENSE
+  summary: GVP from drorlab, packaged for ACCESS from commit 316eea7

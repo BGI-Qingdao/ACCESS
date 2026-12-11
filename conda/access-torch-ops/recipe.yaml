@@ -1,0 +1,53 @@
+package:
+  name: access-torch-ops
+  version: 2.5.1
+
+source:
+  - url: https://files.pythonhosted.org/packages/ab/68/71b142d713c5449b4b3446233d85dc711f63c42d7768b28c690ff55bc181/torch_geometric-2.8.0-py3-none-any.whl
+    sha256: 1f62e415a2e9ee69d34617d1b0b230e9d9040f51809b96e801e742770fd4dada
+  - url: https://data.pyg.org/whl/torch-2.5.0%2Bcu118/torch_cluster-1.6.3%2Bpt25cu118-cp310-cp310-linux_x86_64.whl
+    sha256: cebe0245611029d4e0e45c6ec0dfc55102858c19ef25ae1ad62259a03841f349
+    file_name: torch_cluster-1.6.3+pt25cu118-cp310-cp310-linux_x86_64.whl
+  - url: https://data.pyg.org/whl/torch-2.5.0%2Bcu118/torch_scatter-2.1.2%2Bpt25cu118-cp310-cp310-linux_x86_64.whl
+    sha256: 45a153f7863b5cba9515fb92ed987cf148fcf8ffcb53c91858c35aa9c99fc706
+    file_name: torch_scatter-2.1.2+pt25cu118-cp310-cp310-linux_x86_64.whl
+
+build:
+  number: 0
+  skip: not (linux and x86_64)
+  script: python -m pip install --no-deps ./*.whl
+  dynamic_linking:
+    binary_relocation: false
+    overlinking_behavior: ignore
+
+requirements:
+  host:
+    - python 3.10.*
+    - pip
+  run:
+    - python 3.10.*
+    - pytorch ==2.5.1
+    - pytorch-mutex ==1.0 cuda
+    - pytorch-cuda 11.8.*
+    - scipy
+    - aiohttp
+    - fsspec
+    - jinja2
+    - numpy
+    - psutil >=5.8
+    - pyparsing
+    - requests
+    - tqdm
+    - python-xxhash
+
+tests:
+  - python:
+      imports:
+        - torch_geometric
+        - torch_cluster
+        - torch_scatter
+
+about:
+  homepage: https://data.pyg.org/whl/
+  license: MIT
+  summary: PyG and its official compiled extensions for PyTorch 2.5 and CUDA 11.8

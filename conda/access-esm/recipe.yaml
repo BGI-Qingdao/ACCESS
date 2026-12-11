@@ -1,0 +1,44 @@
+package:
+  name: access-esm
+  version: 3.2.1.post1
+
+source:
+  url: https://files.pythonhosted.org/packages/06/5f/cf0a5d854cf7e937ef31bc7d5e58b7389c776d1c12913861af9c998d4e29/esm-3.2.1.post1-py3-none-any.whl
+  sha256: 94aa1cfc9876124ade08d951da7252f03b8a26fd7ac87d05e52d36c2e94865ec
+
+build:
+  number: 0
+  noarch: python
+  script: python -m pip install --no-deps esm-3.2.1.post1-py3-none-any.whl
+
+requirements:
+  host:
+    - python 3.10.*
+    - pip
+  run:
+    - python 3.10.*
+    - pytorch >=2.2
+    - transformers ==4.48.1
+    - einops
+    - biotite 1.2.*
+    - msgpack-numpy
+    - biopython
+    - scikit-learn
+    - brotli-python
+    - attrs
+    - pandas
+    - cloudpathlib
+    - tenacity
+    - python-zstd
+
+tests:
+  - python:
+      imports:
+        - esm.models.esmc
+        - esm.sdk.api
+
+about:
+  homepage: https://github.com/evolutionaryscale/esm
+  license: LicenseRef-Cambrian-Open
+  license_file: Cambrian-Open-License.html
+  summary: ESM Python SDK packaged for ACCESS

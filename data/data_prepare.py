@@ -431,7 +431,7 @@ class SequenceEncoder:
                 'sequence_embedding': hidden[0, :].to(torch.float16).cpu()}
 
 
-def main():
+def main(*, use_model_cache=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pdb_dir', required=True)
     parser.add_argument('--label_path')
@@ -440,12 +440,17 @@ def main():
     parser.add_argument('--num_workers', type=int, default=32)
     parser.add_argument('--batch_size', type=int, default=128, help='Proteins per LMDB shard')
     parser.add_argument('--seed', type=int, default=42)
-    parser.add_argument('--esmc_model_dir', default=os.environ.get('ESMC6B_MODEL_DIR', 'weights/ESMC-6B'),
+    default_model_dir = None if use_model_cache else 'weights/ESMC-6B'
+    parser.add_argument('--esmc_model_dir', default=os.environ.get('ESMC6B_MODEL_DIR', default_model_dir),
                         help='ESMC-6B model directory (defaults to ESMC6B_MODEL_DIR or weights/ESMC-6B)')
     args = parser.parse_args()
     if args.num_workers < 1 or args.batch_size < 1:
         parser.error('num_workers and batch_size must be positive')
     check_pyrosetta()
+    if args.esmc_model_dir is None:
+        from access_models import encoder_path
+
+        args.esmc_model_dir = str(encoder_path())
     check_esmc_sdk(args.esmc_model_dir)
     conflicts = []
     items = collect_inputs(args.pdb_dir, args.label_path, args.split_mode, conflicts)

@@ -9,7 +9,7 @@ Install the `bgi-qd/access` Conda package to set up the dependencies and command
 To run ACCESS from a source checkout, use Linux with an NVIDIA GPU and run these commands from the repository root.
 
 ```bash
-conda env create -f environment_esmc.yml
+conda env create -f environment.yml
 conda activate ACCESS_ESMC_HF
 python -m pip install torch-cluster torch-scatter -f https://data.pyg.org/whl/torch-2.5.0+cu118.html
 python -m pip install --no-deps 'gvp @ git+https://github.com/drorlab/gvp-pytorch.git@316eea7cd6446dd928e5975634152ec3b28e65f5'

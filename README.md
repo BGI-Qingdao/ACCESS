@@ -27,7 +27,7 @@ Download and extract the source archive from the `release` branch. Use Linux x86
 
 ```bash
 conda env create -f environment.yml
-conda activate ACCESS_ESMC_HF
+conda activate access-source
 python -m pip install torch-cluster torch-scatter -f https://data.pyg.org/whl/torch-2.5.0+cu118.html
 python -m pip install --no-deps 'gvp @ git+https://github.com/drorlab/gvp-pytorch.git@316eea7cd6446dd928e5975634152ec3b28e65f5'
 python -m pip install pyrosetta --find-links https://west.rosettacommons.org/pyrosetta/quarterly/release

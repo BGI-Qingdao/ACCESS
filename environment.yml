@@ -1,4 +1,4 @@
-name: ACCESS_ESMC_HF
+name: access-source
 channels:
   - pytorch
   - nvidia
